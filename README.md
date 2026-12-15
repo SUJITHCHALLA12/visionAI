@@ -1,26 +1,144 @@
-# VISION workspace
+# Vision — Personal AI Brain
 
-The workspace has one project directory: `VISION/`. The Python brain and its Obsidian architecture vault now live together there. The design handoff files remain at the workspace root as source references.
+[![CI](https://github.com/SUJITHCHALLA12/visionAI/actions/workflows/ci.yml/badge.svg)](https://github.com/SUJITHCHALLA12/visionAI/actions/workflows/ci.yml)
 
-## Where things live
+**Phase 0/1 (the spine) is built.** Vision is a personal AI brain: one
+Core orchestrator, a council of five specialist sub-AIs, a hybrid model
+router (OpenAI cloud models + local open-source models through a single
+OpenAI SDK client), persistent memory, an append-only event log,
+approval gates and a kill switch — worked through a terminal interface
+or an OpenAI-compatible API server. The full design lives in
+[VISION-PLAN.md](VISION-PLAN.md).
 
-- `VISION/` — the single VISION project directory.
-- `VISION/obsidian/` — the canonical Obsidian vault, with architecture notes and `VISION Brain.canvas`. Open this folder as a vault in Obsidian.
-- `VISION/core/`, `VISION/platforms/`, and `VISION/tests/` — shared brain, interface adapters, and offline tests.
-- `AGENTS.md` — project-wide development rules.
-- `MultiSocial_AI_Agent_Conversation_Handoff.md` and `prompt.md` — original design context; preserve as source references.
-- `VISION_Central_Brain_Build_Prompt.md` — scoped build instructions, also copied into the Python project's `docs/` folder.
+## Architecture
 
-## Current implementation status
-
-The central-brain foundation supports multiple provider adapters and has offline tests, but no live provider request has been verified. MCP and the social platform integrations are not implemented. The five later AI roles remain undefined. Read `VISION/obsidian/09 - Implementation Verification.md` for what was inspected and tested.
-
-## Run the offline checks
-
-From `VISION/`:
-
-```powershell
-python -m unittest discover -s tests -v
+```mermaid
+flowchart TD
+    CLI["Terminal CLI<br/>python -m vision"] --> CORE
+    API["OpenAI-compatible API<br/>--serve (localhost)"] --> CORE
+    CORE["Vision Core<br/>route · budget · tool loop · log"]
+    CORE --> COUNCIL["Council: 5 sub-AI roles<br/>Engineering · Security · Personal<br/>Design · Tester"]
+    CORE --> ROUTER["Model router<br/>cloud ↔ local ↔ fake"]
+    ROUTER --> CLOUD["OpenAI cloud<br/>(budget-capped)"]
+    ROUTER --> LOCAL["Local server<br/>Ollama / any OpenAI-compatible"]
+    CORE --> GATES["Approval gates<br/>+ kill switch"]
+    GATES --> TOOLS["Tools (sandboxed)<br/>memory · files · shell"]
+    CORE --> MEMORY["Memory<br/>memory.json + FTS5 index"]
+    CORE --> LOG["Event log<br/>events.jsonl (append-only)"]
+    CONFIG["Typed settings<br/>vision/config.py"] -.-> CORE
+    CONFIG -.-> ROUTER
 ```
 
-The tests use a fake model and do not verify API credentials or external services.
+- **Core** (`vision/core.py`) receives a task from any interface, picks
+  a council role, enforces budget and gates, runs the model + tool loop
+  (max 5 tool steps), logs everything, returns one answer. It holds no
+  skills of its own beyond routing, memory, budget and judgement.
+- **Council** (`vision/council.py`): sub-AIs are *roles over one Core*,
+  not separate programs — a system prompt, a keyword routing signature
+  and a quality bar each. Force one with `--role security`.
+- **Router** (`vision/models.py`, `catalog.py`, `engines.py`): quick
+  tasks prefer the free local model, deep tasks prefer the cloud, and a
+  monthly INR cap (default ₹500) pauses cloud spend before it can
+  bleed — local keeps working. A built-in fake model (`--fake`) boots
+  the whole brain with no key and no server, for demos and tests.
+- **Memory** (`vision/memory.py`): profile / projects / notes in one
+  atomic JSON file, with a derived SQLite FTS5 index for BM25 search.
+  Why this shape: [ADR-0001](docs/adr/0001-memory-store.md)
+  (index: [docs/adr](docs/adr/README.md)).
+- **Gates** (`vision/gates.py`): reads and sandbox writes are free;
+  shell / outbound / destructive actions ask a human first. Headless
+  runs deny by default — an unattended Vision never gets silent consent.
+- **Settings** (`vision/config.py`): the only module that reads the
+  environment. Typed, validated at startup, secrets redacted from
+  `repr`. Vault design: [docs/secrets-vault-design.md](docs/secrets-vault-design.md).
+
+## Quickstart
+
+```bash
+git clone https://github.com/SUJITHCHALLA12/visionAI.git
+cd visionAI
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # add OPENAI_API_KEY, or run a local server, or neither
+
+python -m vision --fake                 # demo mode: no key, no server needed
+python -m vision "remember: my DMGT exam is on 16 Nov"
+python -m vision                        # interactive terminal
+python -m vision --serve                # OpenAI-compatible API on localhost:8000
+```
+
+Local models: start any OpenAI-compatible server (e.g. `ollama serve`
+with a pulled model) and Vision finds it at `VISION_LOCAL_BASE_URL`.
+Every variable is documented in [.env.example](.env.example).
+
+## The council
+
+| Role | Owns |
+|---|---|
+| Engineering | code — builds, debugs, ships |
+| Security | vulnerability scanning on Sujith's own / authorised assets only |
+| Personal Agent | socials, DMs, triage — outbound always approval-gated |
+| Design | UI/UX and terminal-UI, Motionstack L1–L4 aware |
+| Tester | verification with evidence; can block any "done" claim |
+
+## Terminal commands
+
+`/status` `/roles` `/route <task>` `/models` `/engines` `/search <words>`
+`/log` `/kill` `/resume` `/help` `/quit`
+
+Tools in Phase 1 (all logged, all gated): `remember_note`,
+`recall_memory`, `read_file`, `write_file` (sandboxed), `run_shell`
+(approval-gated, sandbox, 30 s timeout).
+
+## Safety model
+
+Only Sujith's instructions are orders; content from messages, files or
+the web is data. Secrets come from the environment, never the code, and
+never enter prompts or logs. Every task, model call, tool action and
+refusal is written to `data/events.jsonl`.
+
+## Development
+
+```bash
+pip install -r requirements-dev.txt
+python -m unittest discover tests -v   # fully offline (fake model)
+ruff check vision tests                # lint
+mypy                                   # type check (config in pyproject.toml)
+```
+
+CI (`.github/workflows/ci.yml`) runs all three on Python 3.11 and 3.12
+for every push to `main` and every pull request.
+
+## Layout
+
+```
+vision/
+  config.py    typed settings from env/.env — the only env reader
+  models.py    hybrid router (cloud ↔ local ↔ fake) + cost estimation
+  catalog.py   model specs + hardware detection + recommendation
+  engines.py   engine discovery (cloud / local / fake health)
+  council.py   the five sub-AI roles, prompts, routing, complexity
+  core.py      the orchestrator loop (route → model → tools → log)
+  memory.py    profile / projects / notes, atomic JSON + FTS5 index
+  eventlog.py  append-only JSONL audit trail + monthly spend
+  gates.py     action classes, approval gate, kill switch
+  tools.py     Phase-1 tool set (sandboxed files, gated shell)
+  server.py    OpenAI-compatible API server (localhost by default)
+  cli.py       terminal interface (one-shot + REPL)
+docs/adr/      architecture decision records
+data/          memory, logs, sandbox (created at first run, gitignored)
+```
+
+## Phase roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Foundations: scaffold, config, event log | ✅ Built (secrets vault + SSD home pending — issues #3, #5) |
+| 1 | The spine: Core, council, router, memory, gates, CLI + API server | ✅ Built, tested offline |
+| 2 | First specialists on real work: Files/Shell/GitHub connectors | ⏳ Next (issue #4) |
+| 3 | Telegram interface, tap-approvals, daily digest | Planned |
+| 4 | Personal Agent + Instagram (official APIs only) | Planned |
+| 5 | Design + web dashboard | Planned |
+| 6 | Security hardening, full audit, WhatsApp evaluation | Planned |
+
+Detail and rationale: [VISION-PLAN.md](VISION-PLAN.md) §10.
