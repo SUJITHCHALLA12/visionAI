@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vision"
+version = "0.1.0"
+description = "Vision — a personal AI brain with a council of specialist sub-AIs"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["openai>=1.30"]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6", "mypy>=1.11"]
+
+[tool.setuptools]
+packages = ["vision"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.11"
+files = "vision"
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+# The OpenAI SDK is the only runtime dependency and is imported
+# defensively (Vision degrades gracefully without it).
+module = "openai"
+ignore_missing_imports = true

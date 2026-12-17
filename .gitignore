@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets and local config — never commit these.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+*secret*.json
+.vision-vault/
+
+# Vision's runtime data: memory, event log, sandbox.
+data/
+*.index.db
