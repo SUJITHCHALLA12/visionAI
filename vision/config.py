@@ -5,9 +5,10 @@ module receives a validated :class:`Settings` object, so configuration is
 discoverable in one place and bad values fail fast at startup with a
 readable error instead of surfacing mid-task.
 
-No secret is ever stored in code. Keys come from the environment only,
-and their ``repr`` is redacted so a stray log line cannot leak them.
-See ``docs/secrets-vault-design.md`` for the planned vault (issue #3).
+No secret is ever stored in code. Keys come from the environment, or
+from the encrypted secrets vault (``vision/secrets.py``, issue #3) when
+the environment does not supply them; their ``repr`` is redacted so a
+stray log line cannot leak them. See ``docs/secrets-vault-design.md``.
 """
 from __future__ import annotations
 
@@ -68,7 +69,9 @@ class Settings:
     ``local_api_key`` <- VISION_LOCAL_API_KEY, ``local_model`` <-
     VISION_LOCAL_MODEL, ``fake_model`` <- VISION_FAKE_MODEL,
     ``monthly_cap_inr`` <- VISION_MONTHLY_CAP_INR,
-    ``usd_inr`` <- VISION_USD_INR, ``data_dir`` <- VISION_DATA_DIR.
+    ``usd_inr`` <- VISION_USD_INR, ``data_dir`` <- VISION_DATA_DIR,
+    ``github_token`` <- GITHUB_TOKEN (or vault), ``vault_path`` <-
+    VISION_VAULT_PATH (default: ``<data_dir>/vault.json``).
     """
 
     data_dir: Path
@@ -80,6 +83,8 @@ class Settings:
     fake_model: bool = False
     monthly_cap_inr: float = 500.0
     usd_inr: float = 83.0
+    github_token: str | None = field(default=None, repr=False)
+    vault_path: Path | None = None
 
     def __post_init__(self) -> None:
         self.data_dir = Path(self.data_dir).expanduser()
@@ -123,7 +128,7 @@ class Settings:
             return default if value == "" else value
 
         data_dir = Path(get("VISION_DATA_DIR", str(root / "data"))).expanduser()
-        return cls(
+        settings = cls(
             data_dir=data_dir,
             openai_api_key=env.get("OPENAI_API_KEY", ""),
             cloud_model=get("VISION_CLOUD_MODEL", "gpt-4o-mini"),
@@ -136,6 +141,31 @@ class Settings:
             ),
             usd_inr=_parse_float("VISION_USD_INR", get("VISION_USD_INR", "83")),
         )
+
+        # Explicit environment wins; the encrypted vault (issue #3) only
+        # supplies secrets the environment does not, so migrated keys can
+        # be deleted from .env. A vault file with no key configured is
+        # ignored (env-only mode); a wrong key fails fast.
+        settings.github_token = env.get("GITHUB_TOKEN") or None
+        vault_path = Path(
+            get("VISION_VAULT_PATH", str(data_dir / "vault.json"))
+        ).expanduser()
+        settings.vault_path = vault_path
+        if vault_path.exists():
+            from .secrets import VaultError, open_vault_if_configured
+
+            try:
+                vault = open_vault_if_configured(vault_path, env)
+                if vault is not None:
+                    if not settings.openai_api_key:
+                        settings.openai_api_key = vault.get("OPENAI_API_KEY") or ""
+                    if not settings.local_api_key:
+                        settings.local_api_key = vault.get("VISION_LOCAL_API_KEY") or ""
+                    if not settings.github_token:
+                        settings.github_token = vault.get("GITHUB_TOKEN")
+            except VaultError as exc:
+                raise SettingsError(str(exc)) from exc
+        return settings
 
     @property
     def sandbox_dir(self) -> Path:

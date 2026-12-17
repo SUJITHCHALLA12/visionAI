@@ -8,13 +8,15 @@ version = "0.1.0"
 description = "Vision — a personal AI brain with a council of specialist sub-AIs"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["openai>=1.30"]
+dependencies = ["openai>=1.30", "cryptography>=42"]
 
 [project.optional-dependencies]
 dev = ["ruff>=0.6", "mypy>=1.11"]
+# OS keyring for the vault key / secret lookup; env fallback without it.
+keyring = ["keyring>=24"]
 
 [tool.setuptools]
-packages = ["vision"]
+packages = ["vision", "vision.connectors"]
 
 [tool.ruff]
 target-version = "py311"
