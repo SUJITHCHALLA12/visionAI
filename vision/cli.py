@@ -7,6 +7,8 @@ Demo mode:  python -m vision --fake   (no API key or model server needed)
 from __future__ import annotations
 
 import argparse
+import getpass
+import os
 import sys
 
 from . import __version__, catalog
@@ -61,6 +63,73 @@ def _print_engines(core: VisionCore) -> None:
               + (f" — {models}" if models else f" — {engine.detail}"))
 
 
+def _vault_command(args: argparse.Namespace, settings: Settings) -> int:
+    """Secrets-vault CLI (issue #3). Values are never printed or logged."""
+    from .secrets import (
+        VaultError,
+        generate_vault_key,
+        migrate_from_env,
+        open_vault_if_configured,
+        store_vault_key_in_keyring,
+    )
+
+    vault_path = settings.vault_path or (settings.data_dir / "vault.json")
+    try:
+        if args.vault_init:
+            key = generate_vault_key()
+            if args.vault_store_keyring:
+                if store_vault_key_in_keyring(key):
+                    print("Vault key generated and stored in the OS keyring "
+                          "(service 'vision'). It was not printed.")
+                    return 0
+                print("OS keyring unavailable (pip install 'vision[keyring]'); "
+                      "key not stored. Re-run without --vault-store-keyring "
+                      "to print it for your environment instead.")
+                return 1
+            print("New vault key — store it as VISION_VAULT_KEY in your "
+                  "environment (never commit it), then run --vault-migrate:")
+            print(key)
+            return 0
+        vault = open_vault_if_configured(vault_path, os.environ)
+        if vault is None:
+            print("No vault key configured. Run --vault-init first, then set "
+                  "VISION_VAULT_KEY (or VISION_VAULT_PASSPHRASE), or store "
+                  "the key in the OS keyring.")
+            return 1
+        if args.vault_migrate:
+            # Settings already merged .env + env; migrate what Vision holds.
+            environ = {
+                "OPENAI_API_KEY": settings.openai_api_key or "",
+                # "ollama" is the built-in placeholder default, not a secret.
+                "VISION_LOCAL_API_KEY": ("" if settings.local_api_key == "ollama"
+                                         else settings.local_api_key or ""),
+                "GITHUB_TOKEN": settings.github_token or "",
+                "TELEGRAM_BOT_TOKEN": os.environ.get("TELEGRAM_BOT_TOKEN", ""),
+            }
+            migrated = migrate_from_env(vault, environ)
+            if migrated:
+                print(f"Migrated into {vault_path}: {', '.join(migrated)}")
+                print("Now delete those plaintext values from .env — Vision "
+                      "will read them from the vault.")
+            else:
+                print("Nothing to migrate (no known secrets in env/.env, "
+                      "or all already in the vault).")
+            return 0
+        if args.vault_list:
+            names = vault.names()
+            print("\n".join(names) if names else "(vault is empty)")
+            return 0
+        if args.vault_set:
+            value = getpass.getpass(f"Value for {args.vault_set} (hidden): ")
+            vault.set(args.vault_set, value)
+            print(f"Stored {args.vault_set} in the vault.")
+            return 0
+    except VaultError as exc:
+        print(f"Vault error: {exc}")
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vision", description="Vision — personal AI brain")
     parser.add_argument("task", nargs="*", help="a one-shot task; omit for interactive mode")
@@ -76,13 +145,37 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--host", default="127.0.0.1",
                         help="API bind host (default localhost — see server.py)")
     parser.add_argument("--port", type=int, default=8000, help="API port")
+    parser.add_argument("--connectors", action="store_true",
+                        help="list registered connectors and their gate classes")
+    parser.add_argument("--vault-init", action="store_true",
+                        help="generate a vault key (store it in env or keyring)")
+    parser.add_argument("--vault-store-keyring", action="store_true",
+                        help="with --vault-init: put the key in the OS keyring "
+                             "instead of printing it")
+    parser.add_argument("--vault-migrate", action="store_true",
+                        help="copy known secrets from env/.env into the vault")
+    parser.add_argument("--vault-list", action="store_true",
+                        help="list secret names in the vault (never values)")
+    parser.add_argument("--vault-set", metavar="NAME",
+                        help="store one secret in the vault (hidden prompt)")
     args = parser.parse_args(argv)
 
     settings = Settings.from_env()
+    if args.vault_init or args.vault_migrate or args.vault_list or args.vault_set:
+        return _vault_command(args, settings)
     if args.fake:
         settings.fake_model = True
     # A served brain is headless: no approver, so the gates fail closed.
     core = VisionCore(settings) if args.serve else VisionCore(settings, ask=_ask)
+
+    if args.connectors:
+        for manifest in core.connectors.manifests():
+            print(f"  {manifest['name']} ({manifest['service']}) — "
+                  f"{manifest['description']}")
+            for action in manifest["actions"]:
+                kind = "write, approval-gated" if action["write"] else "read"
+                print(f"    {action['name']:<22} {kind}")
+        return 0
 
     if args.models:
         _print_models(core)
@@ -110,7 +203,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if line == "/help":
             print("Commands: /status  /roles  /route <task>  /models  /engines  "
-                  "/search <words>  /log  /kill  /resume  /quit\n"
+                  "/connectors  /search <words>  /log  /kill  /resume  /quit\n"
                   "Anything else is a task for the council.")
             continue
         if line == "/status":
@@ -139,6 +232,13 @@ def main(argv: list[str] | None = None) -> int:
         if line.startswith("/route "):
             task = line[len("/route "):]
             print(f"  → {choose_role(task)} ({ROLES[choose_role(task)]['title']})")
+            continue
+        if line == "/connectors":
+            for manifest in core.connectors.manifests():
+                actions = ", ".join(
+                    f"{a['name']} ({'gated write' if a['write'] else 'read'})"
+                    for a in manifest["actions"])
+                print(f"  {manifest['name']}: {actions}")
             continue
         if line == "/log":
             for event in core.log.tail(10):

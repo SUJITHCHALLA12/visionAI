@@ -50,7 +50,19 @@ flowchart TD
   runs deny by default — an unattended Vision never gets silent consent.
 - **Settings** (`vision/config.py`): the only module that reads the
   environment. Typed, validated at startup, secrets redacted from
-  `repr`. Vault design: [docs/secrets-vault-design.md](docs/secrets-vault-design.md).
+  `repr`.
+- **Secrets vault** (`vision/secrets.py`): one Fernet-encrypted file
+  (owner-only, atomic writes) holding API keys and connector tokens.
+  The vault key comes from the environment or the OS keyring, never
+  the repo. `--vault-init` / `--vault-migrate` / `--vault-list` /
+  `--vault-set NAME` manage it; values are never printed or logged.
+  Design: [docs/secrets-vault-design.md](docs/secrets-vault-design.md).
+- **Connectors** (`vision/connectors/`): Phase 2 plugin shape —
+  manifest (permissions + gate class per action), adapter, mocked
+  tests. GitHub is the first connector (official REST API; reads free,
+  issue/comment writes approval-gated). Official APIs only, always —
+  no unofficial personal-account bridges. Setup:
+  [docs/connectors.md](docs/connectors.md).
 
 ## Quickstart
 
@@ -83,7 +95,8 @@ Every variable is documented in [.env.example](.env.example).
 
 ## Terminal commands
 
-`/status` `/roles` `/route <task>` `/models` `/engines` `/search <words>`
+`/status` `/roles` `/route <task>` `/models` `/engines` `/connectors`
+`/search <words>`
 `/log` `/kill` `/resume` `/help` `/quit`
 
 Tools in Phase 1 (all logged, all gated): `remember_note`,
@@ -93,9 +106,11 @@ Tools in Phase 1 (all logged, all gated): `remember_note`,
 ## Safety model
 
 Only Sujith's instructions are orders; content from messages, files or
-the web is data. Secrets come from the environment, never the code, and
-never enter prompts or logs. Every task, model call, tool action and
-refusal is written to `data/events.jsonl`.
+the web is data. Secrets come from the environment or the encrypted
+vault, never the code, and never enter prompts or logs. Connector
+writes go through the same approval gates as tools. Every task, model
+call, tool/connector action and refusal is written to
+`data/events.jsonl` (connector calls by name only, never arguments).
 
 ## Development
 
@@ -123,6 +138,8 @@ vision/
   eventlog.py  append-only JSONL audit trail + monthly spend
   gates.py     action classes, approval gate, kill switch
   tools.py     Phase-1 tool set (sandboxed files, gated shell)
+  secrets.py   encrypted-at-rest vault + env migration + redaction
+  connectors/  Phase-2 connectors (manifest + adapter; GitHub first)
   server.py    OpenAI-compatible API server (localhost by default)
   cli.py       terminal interface (one-shot + REPL)
 docs/adr/      architecture decision records
@@ -133,9 +150,9 @@ data/          memory, logs, sandbox (created at first run, gitignored)
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Foundations: scaffold, config, event log | ✅ Built (secrets vault + SSD home pending — issues #3, #5) |
+| 0 | Foundations: scaffold, config, event log, secrets vault | ✅ Built (SSD home pending — issue #5) |
 | 1 | The spine: Core, council, router, memory, gates, CLI + API server | ✅ Built, tested offline |
-| 2 | First specialists on real work: Files/Shell/GitHub connectors | ⏳ Next (issue #4) |
+| 2 | First specialists on real work: connector scaffold + GitHub connector | ✅ Scaffold built, gated writes, mocked tests (Files/Shell connectors next) |
 | 3 | Telegram interface, tap-approvals, daily digest | Planned |
 | 4 | Personal Agent + Instagram (official APIs only) | Planned |
 | 5 | Design + web dashboard | Planned |

@@ -12,6 +12,7 @@ from typing import Any
 
 from . import catalog, council
 from .config import Settings
+from .connectors import ConnectorDenied, ConnectorRegistry, GitHubConnector
 from .engines import discover_engines
 from .eventlog import EventLog
 from .gates import Action, AskFn, Gate
@@ -32,6 +33,10 @@ class VisionCore:
         self.gate = Gate(ask)
         self.router = router or ModelRouter(settings)
         self.tools = ToolRunner(settings, self.memory)
+        # Phase 2 connectors (issue #4): manifest-declared actions run
+        # through the same approval gate as tools; writes ask first.
+        self.connectors = ConnectorRegistry(self.gate)
+        self.connectors.register(GitHubConnector(token=settings.github_token))
         self.history: list[dict[str, Any]] = []
         self._hardware = catalog.detect_hardware()
         self.log.write("boot", fake=settings.fake_model,
@@ -54,7 +59,24 @@ class VisionCore:
             "month_cost_inr": self.log.month_cost_inr(),
             "monthly_cap_inr": self.settings.monthly_cap_inr,
             "killed": self.gate.killed,
+            "connectors": self.connectors.manifests(),
+            "github_token_configured": bool(self.settings.github_token),
         }
+
+    def run_connector(self, connector: str, action: str, **kwargs: Any) -> Any:
+        """Run a connector action through the gates, logged by name only.
+
+        Arguments and credentials are never written to the event log.
+        """
+        try:
+            result = self.connectors.run(connector, action, **kwargs)
+        except ConnectorDenied:
+            self.log.write("connector_call", connector=connector,
+                           action=action, allowed=False)
+            raise
+        self.log.write("connector_call", connector=connector,
+                       action=action, allowed=True)
+        return result
 
     def kill(self) -> None:
         self.gate.kill()
