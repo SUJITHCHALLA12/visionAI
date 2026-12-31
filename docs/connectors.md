@@ -68,3 +68,19 @@ and credentials never enter the event log.
 3. Tests with mocked responses: read path, gated write denied headless,
    write after approval, kill switch, error redaction.
 4. Register it in `VisionCore` and document setup here.
+
+## Files and Shell connectors (Slice 2)
+
+- **Files** (`vision/connectors/files.py`): `read_file`/`list_dir` (read),
+  `write_file` (local write), all confined to the sandbox directory —
+  absolute paths and `..` escapes are refused, size capped.
+- **Shell** (`vision/connectors/shell.py`): `run` is approval-gated,
+  argv-list only (no shell strings, no `shell=True`), sandbox cwd,
+  timeout and output caps. Headless Vision denies it by default.
+
+## Engineering -> Tester chain
+
+`VisionCore.engineering_tester_chain(task, test_argv)` runs Engineering,
+then Tester verifies by running `test_argv` through the Shell connector.
+No test command, a denied gate, or a failing run vetoes the done claim —
+no evidence, no approval.

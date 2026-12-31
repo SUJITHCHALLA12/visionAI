@@ -162,7 +162,7 @@ class CoreIntegrationTests(unittest.TestCase):
                                 github_token=TOKEN)
             core = VisionCore(settings)  # headless: writes denied
             names = [m["name"] for m in core.status()["connectors"]]
-            self.assertEqual(names, ["github"])
+            self.assertEqual(names, ["files", "shell", "github"])
             self.assertTrue(core.status()["github_token_configured"])
             with self.assertRaises(ConnectorDenied):
                 core.run_connector("github", "create_issue", owner="o",
