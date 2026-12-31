@@ -11,8 +11,15 @@ import json
 from typing import Any
 
 from . import catalog, council
+from .chain import ChainResult, run_engineering_tester
 from .config import Settings
-from .connectors import ConnectorDenied, ConnectorRegistry, GitHubConnector
+from .connectors import (
+    ConnectorDenied,
+    ConnectorRegistry,
+    FilesConnector,
+    GitHubConnector,
+    ShellConnector,
+)
 from .engines import discover_engines
 from .eventlog import EventLog
 from .gates import Action, AskFn, Gate
@@ -37,6 +44,8 @@ class VisionCore:
         # Phase 2 connectors (issue #4): manifest-declared actions run
         # through the same approval gate as tools; writes ask first.
         self.connectors = ConnectorRegistry(self.gate)
+        self.connectors.register(FilesConnector(settings.sandbox_dir))
+        self.connectors.register(ShellConnector(settings.sandbox_dir))
         self.connectors.register(GitHubConnector(token=settings.github_token))
         self.history: list[dict[str, Any]] = []
         self._hardware = catalog.detect_hardware()
@@ -77,6 +86,15 @@ class VisionCore:
             raise
         self.log.write("connector_call", connector=connector,
                        action=action, allowed=True)
+        return result
+
+    def engineering_tester_chain(self, task: str,
+                                 test_argv: list[str] | None = None) -> ChainResult:
+        """Engineering builds via Core, Tester verifies with test evidence."""
+        result = run_engineering_tester(
+            task, lambda t: self.handle(t, role="engineering"),
+            self.connectors, test_argv)
+        self.log.write("chain", approved=result.approved, verdict=result.verdict)
         return result
 
     def kill(self) -> None:

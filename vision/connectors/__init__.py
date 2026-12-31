@@ -17,7 +17,9 @@ from .base import (
     ConnectorManifest,
     ConnectorRegistry,
 )
+from .files import FilesConnector
 from .github import GitHubConnector
+from .shell import ShellConnector
 
 __all__ = [
     "Connector",
@@ -27,4 +29,6 @@ __all__ = [
     "ConnectorManifest",
     "ConnectorRegistry",
     "GitHubConnector",
+    "FilesConnector",
+    "ShellConnector",
 ]
