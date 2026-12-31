@@ -7,8 +7,13 @@ import unittest
 from pathlib import Path
 
 from vision.chain import run_engineering_tester
-from vision.connectors import (ConnectorDenied, ConnectorError,
-                               ConnectorRegistry, FilesConnector, ShellConnector)
+from vision.connectors import (
+    ConnectorDenied,
+    ConnectorError,
+    ConnectorRegistry,
+    FilesConnector,
+    ShellConnector,
+)
 from vision.gates import Gate
 
 
