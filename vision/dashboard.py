@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from .hardening import daily_digest
-from .voice import VoiceState, WakeListener
+from .voice import WakeListener
 
 _HTML = """<!doctype html><title>Vision</title>
 <body style="font-family:system-ui;background:#0b1220;color:#e6edf3;padding:2rem">
