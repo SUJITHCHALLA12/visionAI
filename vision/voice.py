@@ -81,7 +81,7 @@ def speak(text: str, voice: str = "en-IN-NeerjaNeural",
     the file alone still counts as the voice-out path working.
     """
     try:
-        import edge_tts  # noqa: F401
+        import edge_tts  # type: ignore[import-not-found]  # noqa: F401
     except ImportError:
         return {"spoken": False,
                 "detail": "edge-tts not installed (pip install edge-tts)"}
