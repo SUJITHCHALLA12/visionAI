@@ -15,8 +15,10 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Any
 
 
 class VoiceState(Enum):
@@ -73,7 +75,7 @@ class WakeListener:
 
 
 def speak(text: str, voice: str = "en-IN-NeerjaNeural",
-          runner=subprocess.run) -> dict:
+          runner: Callable[..., Any] = subprocess.run) -> dict[str, object]:
     """Speak via edge-tts if available; never raises, never blocks brain.
 
     Returns {"spoken": bool, "detail": str}. Audio goes to a temp mp3
