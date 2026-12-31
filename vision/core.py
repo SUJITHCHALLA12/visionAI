@@ -16,6 +16,7 @@ from .connectors import ConnectorDenied, ConnectorRegistry, GitHubConnector
 from .engines import discover_engines
 from .eventlog import EventLog
 from .gates import Action, AskFn, Gate
+from .layer0 import layer0
 from .memory import Memory
 from .models import ModelRouter, ModelUnavailable
 from .tools import ACTION_BY_TOOL, TOOL_DEFS, ToolRunner
@@ -88,6 +89,10 @@ class VisionCore:
 
     # -- the loop -------------------------------------------------------------
     def handle(self, task: str, role: str | None = None) -> str:
+        fast = layer0(task, self.memory)
+        if fast is not None:
+            self.log.write("layer0", text=task[:500])
+            return fast
         role = role or council.choose_role(task)
         complexity = council.complexity_of(task)
         self.log.write("task", role=role, complexity=complexity, text=task[:500])
