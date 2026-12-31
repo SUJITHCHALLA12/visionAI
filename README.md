@@ -10,6 +10,10 @@ approval gates and a kill switch — worked through a terminal interface
 or an OpenAI-compatible API server. The full design lives in
 [VISION-PLAN.md](VISION-PLAN.md).
 
+## Monorepo
+
+Brain (`vision/`) + apps (`apps/web|android|ios|windows|mac`) in one repo. See [apps/README.md](apps/README.md) and [docs/app-contract.md](docs/app-contract.md).
+
 ## Architecture
 
 ```mermaid
