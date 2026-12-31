@@ -80,8 +80,8 @@ class CoreFakeTest(unittest.TestCase):
         self.assertTrue(answer)
         hits = core.memory.recall("DMGT exam")
         self.assertTrue(hits)
-        tool_events = [e for e in core.log.read_all() if e["kind"] == "tool_call"]
-        self.assertTrue(tool_events and tool_events[0]["allowed"])
+        events = [e for e in core.log.read_all() if e["kind"] == "layer0"]
+        self.assertTrue(events)  # remember is model-free now
 
 
 class BudgetTest(unittest.TestCase):
