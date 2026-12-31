@@ -30,7 +30,7 @@ fetch('/api/digest').then(r=>r.text()).then(t=>{
 
 
 def make_dashboard_handler(core: Any, token: str = "",
-                           voice: WakeListener | None = None):
+                           voice: WakeListener | None = None) -> type[BaseHTTPRequestHandler]:
     listener = voice or WakeListener()
 
     class Handler(BaseHTTPRequestHandler):
