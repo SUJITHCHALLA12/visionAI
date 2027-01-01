@@ -1,7 +1,116 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vision</title><link rel="stylesheet" href="style.css"></head>
-<body><main><h1>Vision</h1><p id="health">Checking brain...</p>
-<div id="log" aria-live="polite"></div>
-<form id="chat"><input id="msg" placeholder="Ask Vision" required>
-<button>Send</button></form></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Vision</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#chat-input">Skip to chat</a>
+<header class="topbar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">V</span>
+    <div>
+      <h1>Vision</h1>
+      <p class="sub">Personal AI brain</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <p id="conn" class="pill pill-checking" role="status">
+      <span class="dot" aria-hidden="true"></span><span id="conn-text">Checking brain…</span>
+    </p>
+    <button id="settings-btn" class="ghost" type="button" aria-expanded="false"
+            aria-controls="settings">Settings</button>
+  </div>
+</header>
+
+<section id="settings" class="settings" hidden aria-label="Connection settings">
+  <form id="settings-form">
+    <label>Brain API URL
+      <input id="brain-url" type="url" inputmode="url" autocomplete="off"
+             placeholder="http://127.0.0.1:8000">
+    </label>
+    <label>Dashboard API URL
+      <input id="dash-url" type="url" inputmode="url" autocomplete="off"
+             placeholder="http://127.0.0.1:8100">
+    </label>
+    <label>Dashboard token <span class="hint">(only if VISION_DASHBOARD_TOKEN is set;
+      kept for this tab session only)</span>
+      <input id="dash-token" type="password" autocomplete="off" placeholder="Optional">
+    </label>
+    <div class="settings-actions">
+      <button type="submit" class="primary">Save &amp; reconnect</button>
+      <button type="button" id="settings-reset" class="ghost">Reset defaults</button>
+    </div>
+    <p class="hint">Apps never hold provider keys — model keys stay in the brain.</p>
+  </form>
+</section>
+
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<nav class="tabs" role="tablist" aria-label="Vision views">
+  <button role="tab" id="tab-chat" aria-controls="panel-chat" aria-selected="true">Chat</button>
+  <button role="tab" id="tab-status" aria-controls="panel-status" aria-selected="false" tabindex="-1">Status</button>
+  <button role="tab" id="tab-digest" aria-controls="panel-digest" aria-selected="false" tabindex="-1">Digest</button>
+  <button role="tab" id="tab-log" aria-controls="panel-log" aria-selected="false" tabindex="-1">Log</button>
+</nav>
+
+<main>
+  <section id="panel-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div id="messages" class="messages" aria-live="polite" aria-label="Conversation">
+      <div id="empty" class="empty">
+        <h2>Ask Vision</h2>
+        <p>Chat runs through the brain on your machine. Approval-gated
+           actions stay in the brain and are denied headless.</p>
+        <div class="chips">
+          <button type="button" class="chip" data-prompt="help">help</button>
+          <button type="button" class="chip" data-prompt="what time is it">what time is it</button>
+          <button type="button" class="chip" data-prompt="what is the date today">what is the date today</button>
+        </div>
+      </div>
+    </div>
+    <form id="chat-form" class="composer">
+      <label class="sr-only" for="chat-input">Message Vision</label>
+      <textarea id="chat-input" rows="2" placeholder="Ask Vision…  (Enter to send, Shift+Enter for a new line)"
+                autocomplete="off"></textarea>
+      <div class="composer-actions">
+        <button type="button" id="clear-btn" class="ghost">Clear</button>
+        <button type="submit" id="send-btn" class="primary">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <section id="panel-status" role="tabpanel" aria-labelledby="tab-status" hidden>
+    <div class="panel-head">
+      <h2>Brain status</h2>
+      <button type="button" class="ghost refresh" data-refresh="status">Refresh</button>
+    </div>
+    <div id="status-body"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section id="panel-digest" role="tabpanel" aria-labelledby="tab-digest" hidden>
+    <div class="panel-head">
+      <h2>Daily digest</h2>
+      <button type="button" class="ghost refresh" data-refresh="digest">Refresh</button>
+    </div>
+    <div id="digest-body"><p class="muted">Open this tab to load the digest.</p></div>
+  </section>
+
+  <section id="panel-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+    <div class="panel-head">
+      <h2>Recent events</h2>
+      <button type="button" class="ghost refresh" data-refresh="log">Refresh</button>
+    </div>
+    <div id="log-body"><p class="muted">Open this tab to load the event log.</p></div>
+  </section>
+</main>
+
+<footer>
+  <p>Brain: <code id="foot-brain">http://127.0.0.1:8000</code> ·
+     Dashboard: <code id="foot-dash">http://127.0.0.1:8100</code></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

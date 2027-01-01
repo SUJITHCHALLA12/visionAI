@@ -9,7 +9,7 @@ denies gated writes by default.
 | App | Path | Stack | Status |
 |---|---|---|---|
 | Brain | `vision/` | Python | Built: core, council, connectors, chain |
-| Web | `apps/web/` | Static HTML/JS | Scaffold: health + chat |
+| Web | `apps/web/` | Static HTML/JS | Built: chat, status, digest, log |
 | Android | `apps/android/` | Kotlin | Scaffold |
 | iOS | `apps/ios/` | SwiftUI | Scaffold |
 | Windows | `apps/windows/` | C# / WinUI-ready | Scaffold |
