@@ -25,6 +25,7 @@ from typing import Any
 from . import __version__
 from .catalog import BUILTIN_MODELS
 from .core import VisionCore
+from .cors import handle_preflight, send_cors_headers
 from .engines import discover_engines
 
 
@@ -70,9 +71,13 @@ def make_handler(core: VisionCore) -> type[BaseHTTPRequestHandler]:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
+            send_cors_headers(self)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_OPTIONS(self) -> None:  # noqa: N802 (stdlib naming)
+            handle_preflight(self)
 
         def do_GET(self) -> None:  # noqa: N802 (stdlib naming)
             if self.path == "/health":
@@ -125,6 +130,7 @@ def make_handler(core: VisionCore) -> type[BaseHTTPRequestHandler]:
                     "data: [DONE]\n\n").encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
+            send_cors_headers(self)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
